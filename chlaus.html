@@ -40,6 +40,13 @@
 <div id="grid"></div>
 <p>Lösungswort: <span id="sol"></span></p>
 <p id="win" hidden>🎉 Bravo! Der Samichlaus ist stolz auf dich – der Schmutzli hat heute frei.</p>
+<button id="prize" onclick="document.getElementById('gewinn').showModal()" disabled>🎁 Dein Gewinn</button>
+
+<dialog id="gewinn">
+  <p>Ich freue mich mit dir und den anderen Samichlaus-Rätslern ein feines Znacht zu geniessen:</p>
+  <p><a href="http://www.nozomi-luzern.ch/" target="_blank" rel="noopener">www.nozomi-luzern.ch</a></p>
+  <form method="dialog"><button>Schliessen</button></form>
+</dialog>
 <br><textarea id="out" hidden readonly></textarea>
 <div id="clues">
   <div><h2>Waagrecht</h2><ul id="W"></ul></div>
