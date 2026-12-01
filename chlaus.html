@@ -162,7 +162,7 @@ for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
 // Fragenlisten
 for (const w of words) {
   w.li = document.createElement("li");
-  w.li.innerHTML = `<b>${w.n}</b> ${CLUES[w.answer]} <i>(${w.cells.length})</i>`;
+  w.li.innerHTML = `<b>${w.n}</b> ${CLUES[w.answer]}`;
   w.li.onclick = () => { cur = w; inputs[w.cells[0]].focus(); };
   document.getElementById(w.dir).appendChild(w.li);
 }
