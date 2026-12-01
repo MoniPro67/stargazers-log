@@ -26,6 +26,11 @@
   #clues li { margin: 6px 0; cursor: pointer; }
   #clues li.done { opacity: .45; text-decoration: line-through; }
   button { margin: 6px; padding: 8px 14px; border: 0; border-radius: 6px; background: var(--rot); color: #fff; cursor: pointer; }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+  dialog { max-width: 340px; border: 3px solid var(--gold); border-radius: 12px; padding: 20px; background: #fff; color: #111; font-size: 18px; }
+  dialog::backdrop { background: rgba(0, 0, 0, .6); }
+  dialog a { color: var(--rot); font-weight: bold; }
+
   #sol { font: bold 22px monospace; color: var(--gold); letter-spacing: 3px; }
   #out { width: 90%; height: 140px; margin-top: 10px; }
   .flake { position: fixed; top: -8vh; pointer-events: none; animation: fall linear forwards; }
@@ -186,6 +191,8 @@ function reveal() { Object.values(inputs).forEach(x => x.value = x.dataset.a); c
 
 function snow() {
   document.getElementById("win").hidden = false;
+    document.getElementById("prize").disabled = false;
+
   const icons = ["❄️", "🎅", "🍊", "🥜", "🧀", "🍫"];
   for (let j = 0; j < 60; j++) {
     const f = document.createElement("div");
