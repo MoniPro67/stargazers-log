@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Samichlaus-Rätsel</title>
+<style>
+  :root { --s: min(36px, 5.2vw); --rot: #b3001b; --gold: #f2c14e; }
+  body { font-family: Georgia, serif; background: #0f2a1d; color: #fff; margin: 0; padding: 16px; text-align: center; }
+  h1 { color: var(--gold); }
+  #grid { display: grid; grid-template-columns: repeat(15, var(--s)); grid-auto-rows: var(--s); gap: 2px; justify-content: center; margin: 20px auto; }
+  .cell { position: relative; background: #fff; border-radius: 4px; opacity: 0;
+          animation: pop .4s ease-out forwards; animation-delay: calc(var(--i) * 25ms); }
+  .cell.sol { background: #ffe9a8; }
+  .cell.hl { background: #ffd6dc; }
+  .cell input { width: 100%; height: 100%; box-sizing: border-box; border: 0; padding: 0; border-radius: 4px;
+                background: transparent; text-align: center; text-transform: uppercase; color: #111;
+                font: bold calc(var(--s) * .55) Arial, sans-serif; }
+  .cell input:focus { outline: 3px solid var(--rot); }
+  .cell.ok input { background: #b9efc0; animation: glow .8s; }
+  .num, .solnum { position: absolute; font: 9px Arial, sans-serif; pointer-events: none; }
+  .num { top: 1px; left: 3px; color: #555; }
+  .solnum { bottom: 0; right: 3px; color: var(--rot); font-weight: bold; }
+  #clues { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; text-align: left; }
+  #clues ul { list-style: none; padding: 0; max-width: 420px; }
+  #clues li { margin: 6px 0; cursor: pointer; }
+  #clues li.done { opacity: .45; text-decoration: line-through; }
+  button { margin: 6px; padding: 8px 14px; border: 0; border-radius: 6px; background: var(--rot); color: #fff; cursor: pointer; }
+  #sol { font: bold 22px monospace; color: var(--gold); letter-spacing: 3px; }
+  #out { width: 90%; height: 140px; margin-top: 10px; }
+  .flake { position: fixed; top: -8vh; pointer-events: none; animation: fall linear forwards; }
+  @keyframes pop  { from { opacity: 0; transform: scale(.2) rotate(-20deg); } to { opacity: 1; transform: none; } }
+  @keyframes glow { 50% { transform: scale(1.25); } }
+  @keyframes fall { to { transform: translateY(115vh) rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } .cell { opacity: 1; } }
+</style>
+</head>
+<body>
+<h1>🎅 Das Samichlaus-Rätsel</h1>
+<div id="grid"></div>
+<p>Lösungswort: <span id="sol"></span></p>
+<p id="win" hidden>🎉 Bravo! Der Samichlaus ist stolz auf dich – der Schmutzli hat heute frei.</p>
+<button onclick="reveal()">Lösung zeigen</button>
+<button onclick="exportMail()">E-Mail-HTML erzeugen</button>
+<br><textarea id="out" hidden readonly></textarea>
+<div id="clues">
+  <div><h2>Waagrecht</h2><ul id="W"></ul></div>
+  <div><h2>Senkrecht</h2><ul id="S"></ul></div>
+</div>
+
+<script>
+// Lösungsgitter: "." = leeres Feld. Nummern werden automatisch berechnet.
+const ROWS = [
+  ".S.E....FEDERER",
+  ".B.H..T.O.O.U.I",
+  ".BIER.O.N.L.T.C",
+  "....A.B.D.E.E.O",
+  "SAMICHLAUS....L",
+  "C.A.L.E.E..MYRA",
+  "HUT.EURO.......",
+  "M.T.T.O........",
+  "U.E.TANNENBAUM.",
+  "TOR.E.E..A.A.I.",
+  "Z.H......T.R.T.",
+  "L.OVOMALTINE.R.",
+  "I.R.....E.U..A.",
+  "..N.....LOS....",
+  ".....ESEL.S...."
+];
+// Felder des Lösungsworts [Zeile, Spalte] -> MANDARINE
+const SOLUTION = [[7,0],[3,4],[2,8],[0,10],[9,11],[6,6],[9,13],[11,10],[14,7]];
+const CLUES = {
+  FEDERER: "Basler Tennis-Maestro, dem das ganze Land zu Füssen lag",
+  BIER: "Hopfen-Smoothie zum Feierabend",
+  SAMICHLAUS: "Kommt am 6. Dezember und weiss verdächtig genau, was du angestellt hast",
+  MYRA: "Hier war der echte Nikolaus Bischof, bevor er in den Aussendienst wechselte",
+  HUT: "Hing bei Gessler auf der Stange – nicht grüssen kam teuer",
+  EURO: "Währung der Nachbarn – das Rückgeld gibt's trotzdem in Franken",
+  TANNENBAUM: "Nadelt ab dem 24. zuverlässig ins Wohnzimmer",
+  TOR: "Davon schiesst die Nati gefühlt immer eins zu wenig",
+  OVOMALTINE: "Mit ihr kannst du's nicht besser. Aber länger.",
+  LOS: "Kleines Papier, grosse Hoffnung, meistens Niete",
+  ESEL: "Vierbeiniger Dienstwagen des Samichlaus",
+  SBB: "Drei Buchstaben für «Grund dafür ist eine Stellwerkstörung»",
+  EHE: "Lebenslänglich – freiwillig und mit Ring",
+  FONDUE: "Wer hier das Brot verliert, zahlt die nächste Runde",
+  DOLE: "Roter Walliser, im Glas besser aufgehoben als im Kopf",
+  RUTE: "Schmutzlis Argumentationshilfe für Unartige",
+  RICOLA: "Kräuterzucker mit der Frage «Wer hat's erfunden?»",
+  TOBLERONE: "Zackige Schoggi, die das Matterhorn von der Packung streichen musste",
+  RACLETTE: "Käse-Ritual, nach dem die Wohnung drei Tage lang Bescheid weiss",
+  SCHMUTZLI: "Düsterer Kollege des Samichlaus, zuständig für Sack und schlechtes Gewissen",
+  MATTERHORN: "Meistfotografierter Zacken der Schweiz, wohnhaft in Zermatt",
+  NATI: "Elf Schweizer, die uns alle zwei Jahre kollektiv das Herz brechen",
+  AARE: "Berner Freibad mit Strömung",
+  MITRA: "Spitze Dienstmütze des Bischofs",
+  TELL: "Schoss dem Sohn einen Apfel vom Kopf – heute ein Fall für die KESB",
+  NUSS: "Harte Schale im Chlaussack – und Kosewort für den Bürokollegen"
+};
+
+const N = 15;
+const at = (r, c) => { const ch = (ROWS[r] || "")[c]; return ch && ch !== "." ? ch : ""; };
+const isSol = (r, c) => SOLUTION.findIndex(([a, b]) => a === r && b === c);
+
+// Wörter finden und nummerieren
+const words = [], num = {};
+let n = 0;
+for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+  if (!at(r, c)) continue;
+  const across = !at(r, c - 1) && at(r, c + 1), down = !at(r - 1, c) && at(r + 1, c);
+  if (!across && !down) continue;
+  num[r + "," + c] = ++n;
+  for (const [ok, dr, dc, dir] of [[across, 0, 1, "W"], [down, 1, 0, "S"]]) {
+    if (!ok) continue;
+    const cells = []; let answer = "", rr = r, cc = c;
+    while (at(rr, cc)) { cells.push(rr + "," + cc); answer += at(rr, cc); rr += dr; cc += dc; }
+    words.push({ n, dir, cells, answer });
+  }
+}
+
+// Gitter zeichnen
+const grid = document.getElementById("grid"), inputs = {};
+let cur = null, won = false, i = 0;
+for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+  const d = document.createElement("div");
+  if (at(r, c)) {
+    const k = r + "," + c, s = isSol(r, c);
+    d.className = "cell" + (s >= 0 ? " sol" : "");
+    d.style.setProperty("--i", i++);
+    d.innerHTML = (num[k] ? `<span class="num">${num[k]}</span>` : "") +
+                  (s >= 0 ? `<span class="solnum">${s + 1}</span>` : "") +
+                  `<input maxlength="1" autocomplete="off" aria-label="Zeile ${r + 1}, Spalte ${c + 1}">`;
+    const inp = inputs[k] = d.querySelector("input");
+    inp.dataset.a = at(r, c);
+    inp.addEventListener("focus", () => { select(k); inp.select(); });
+    inp.addEventListener("dblclick", () => select(k, true));
+    inp.addEventListener("input", () => {
+      inp.value = inp.value.slice(-1).toUpperCase();
+      const j = cur.cells.indexOf(k);
+      if (inp.value && j < cur.cells.length - 1) inputs[cur.cells[j + 1]].focus();
+      check();
+    });
+    inp.addEventListener("keydown", e => {
+      const j = cur.cells.indexOf(k);
+      if (e.key === "Backspace" && !inp.value && j > 0) inputs[cur.cells[j - 1]].focus();
+    });
+  }
+  grid.appendChild(d);
+}
+
+// Fragenlisten
+for (const w of words) {
+  w.li = document.createElement("li");
+  w.li.innerHTML = `<b>${w.n}</b> ${CLUES[w.answer]} <i>(${w.cells.length})</i>`;
+  w.li.onclick = () => { cur = w; inputs[w.cells[0]].focus(); };
+  document.getElementById(w.dir).appendChild(w.li);
+}
+check();
+
+function select(k, toggle) {
+  const opts = words.filter(w => w.cells.includes(k));
+  if (!cur || !cur.cells.includes(k) || toggle) cur = opts.find(w => w !== cur) || opts[0];
+  document.querySelectorAll(".hl").forEach(e => e.classList.remove("hl"));
+  cur.cells.forEach(c => inputs[c].parentNode.classList.add("hl"));
+}
+
+function check() {
+  Object.values(inputs).forEach(x => x.parentNode.classList.remove("ok"));
+  let open = 0;
+  for (const w of words) {
+    const ok = w.cells.every(k => inputs[k].value === inputs[k].dataset.a);
+    w.li.classList.toggle("done", ok);
+    if (ok) w.cells.forEach(k => inputs[k].parentNode.classList.add("ok")); else open++;
+  }
+  document.getElementById("sol").textContent =
+    SOLUTION.map(([r, c]) => inputs[r + "," + c].value || "_").join(" ");
+  if (!open && !won) { won = true; snow(); }
+}
+
+function reveal() { Object.values(inputs).forEach(x => x.value = x.dataset.a); check(); }
+
+function snow() {
+  document.getElementById("win").hidden = false;
+  const icons = ["❄️", "🎅", "🍊", "🥜", "🧀", "🍫"];
+  for (let j = 0; j < 60; j++) {
+    const f = document.createElement("div");
+    f.className = "flake";
+    f.textContent = icons[j % icons.length];
+    f.style.left = Math.random() * 100 + "vw";
+    f.style.fontSize = 14 + Math.random() * 22 + "px";
+    f.style.animationDuration = 3 + Math.random() * 4 + "s";
+    f.style.animationDelay = Math.random() * 2 + "s";
+    f.addEventListener("animationend", () => f.remove());
+    document.body.appendChild(f);
+  }
+}
+
+// E-Mail-taugliche Version: reine Tabelle mit Inline-Styles, kein JS/CSS nötig
+function emailHTML() {
+  const cell = (r, c, ch) => {
+    if (ch === ".") return '<td width="22" height="22" style="font-size:0;line-height:0;">&nbsp;</td>';
+    const bg = isSol(r, c) >= 0 ? "#ffe9a8" : "#ffffff";
+    return `<td width="22" height="22" align="left" valign="top" style="border:1px solid #333333;background:${bg};font:8px Arial,sans-serif;color:#555555;">${num[r + "," + c] || "&nbsp;"}</td>`;
+  };
+  const list = d => words.filter(w => w.dir === d)
+    .map(w => `<b>${w.n}</b> ${CLUES[w.answer]} (${w.cells.length})`).join("<br>");
+  const p = '<p style="font:14px Arial,sans-serif;line-height:1.5;">';
+  return '<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">' +
+    ROWS.map((row, r) => "<tr>" + [...row].map((ch, c) => cell(r, c, ch)).join("") + "</tr>").join("") +
+    "</table>" +
+    `${p}<b>Waagrecht</b><br>${list("W")}</p>${p}<b>Senkrecht</b><br>${list("S")}</p>` +
+    `${p}<b>Lösungswort</b> (goldene Felder): Ohne sie ist kein Chlaussack komplett.</p>`;
+}
+function exportMail() {
+  const t = document.getElementById("out");
+  t.hidden = false; t.value = emailHTML(); t.select();
+}
+</script>
+</body>
+</html>
